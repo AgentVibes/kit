@@ -1,4 +1,21 @@
 allowBuilds:
   esbuild: true
 minimumReleaseAgeExclude:
-  - '@agentvibes/guardrails@0.2.0'
+  - '@byok-ui/*'
+  - '@agentvibes/*'
+  - '@panscale/*'
+  - '@dataspool/*'
+  - '@npm-factory/*'
+  - '@anymux/*'
+  - '@dev-bench/*'
+  - '@gallerykit/*'
+  - '@gramforge/*'
+  - '@taskbox/*'
+  - '@cushiontreemap/*'
+  - '@yatsyk/*'
+  - '@byoklab/*'
+  - '@byok-ui-private/*'
+  - '@merkleapp/*'
+  - '@metro/*'
+  - 'deepfetch'
+  - 'muxpilot'
