@@ -22,3 +22,7 @@ kit_source = "^src/"
 # starts restating its decisions.
 [biome]
 preset = "enforced"
+
+# Read by `guardrails pack`.
+[npm]
+visibility = "public"
