@@ -1,5 +1,11 @@
 # @agentvibes/kit
 
+## 0.4.0
+
+### Minor Changes
+
+- `/diagnostics`: `addDiagnosticListener` for more than one subscriber, `logInfo`, `logError` and `tryCatchWarn` with their own `addLogListener`, and the event stack now starts at the caller. `mobx` and `ts-pattern` are optional peers, because `/diagnostics` and `/cn` never needed them.
+
 ## 0.3.0
 
 ### Minor Changes

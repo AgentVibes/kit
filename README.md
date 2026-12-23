@@ -10,10 +10,10 @@ pnpm add @agentvibes/kit
 | --- | --- | --- |
 | `@agentvibes/kit/resource` | `Resource<T, E>`, `Query<T, E>`, `QueryFamily<K, T>`, `Mutation<E>`, `PagedQuery<T, C, E>` | `mobx`, `ts-pattern` |
 | `@agentvibes/kit/react` | `usePageStore`, `QueryView`, `ShowWhen` | `react`, `mobx-react-lite`, `ts-pattern` |
-| `@agentvibes/kit/diagnostics` | `warnDegraded`, `warnNotImplemented`, `warnUnexpected` | none |
+| `@agentvibes/kit/diagnostics` | `warnDegraded`, `warnNotImplemented`, `warnUnexpected`, `logInfo`, `logError`, `tryCatchWarn` | none |
 | `@agentvibes/kit/cn` | `cn()` | `clsx`, `tailwind-merge` |
 
-ESM only. Every peer except `mobx` and `ts-pattern` is optional — install what the entry points you import actually need.
+ESM only. Every peer is optional: install what the entry points you import need.
 
 ## `/resource`
 
@@ -241,6 +241,10 @@ setDiagnosticHook((event) => debugPanel.push(event))
 ```
 
 `warnDegraded` and `warnNotImplemented` fire once per category and detail (the same category with a different detail reports again); `warnUnexpected(category, detail, data?)` always fires, because a contradicted assumption matters every time. `resetDiagnostics()` clears the dedup set for tests.
+
+`setDiagnosticHook` is one slot for the app: the last call wins. `addDiagnosticListener(fn)` adds a subscriber next to it and returns the unsubscribe function, so a library or a debug panel does not take the slot away.
+
+`logInfo(category, detail, data?)` and `logError(category, err, detail?)` are for ordinary messages and caught errors; they always fire and go to `addLogListener`, not to the hook. `await tryCatchWarn(category, fn)` runs `fn` and returns `{ ok: true, value }` or `{ ok: false, error }`, with the error already logged.
 
 ## `/cn`
 

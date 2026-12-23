@@ -22,11 +22,34 @@ export type DiagnosticEvent = {
 
 export type DiagnosticHook = (event: DiagnosticEvent) => void;
 
-let hook: DiagnosticHook | null = null;
+/** An ordinary log entry. A type of its own, so a match over DiagnosticKind stays exhaustive. */
+export type LogEvent = Omit<DiagnosticEvent, "kind"> & { kind: "info" | "error" };
 
-/** Route every diagnostic to a debug panel, a logger, or a test spy. */
+export type LogListener = (event: LogEvent) => void;
+
+let hook: DiagnosticHook | null = null;
+const listeners = new Set<DiagnosticHook>();
+const logListeners = new Set<LogListener>();
+
+/** The app's own hook: one slot, the last call wins. A library uses `addDiagnosticListener`. */
 export function setDiagnosticHook(next: DiagnosticHook | null): void {
   hook = next;
+}
+
+/** Subscribe next to the hook and to other listeners. Returns the unsubscribe function. */
+export function addDiagnosticListener(listener: DiagnosticHook): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** Subscribe to `logInfo` and `logError`. Returns the unsubscribe function. */
+export function addLogListener(listener: LogListener): () => void {
+  logListeners.add(listener);
+  return () => {
+    logListeners.delete(listener);
+  };
 }
 
 /** The currently installed hook, or null. */
@@ -46,10 +69,16 @@ export function resetDiagnostics(): void {
   seen.clear();
 }
 
+// Own frames to skip: miniStack, the emit function, the public function. V8 puts a
+// header line ("Error") above them, Safari and Firefox do not.
+const OWN_FRAMES = 3;
+const CALLER_FRAMES = 3;
+
 function miniStack(): string {
-  return (new Error().stack ?? "")
-    .split("\n")
-    .slice(3, 6)
+  const lines = (new Error().stack ?? "").split("\n");
+  const first = OWN_FRAMES + (lines[0]?.startsWith("Error") ? 1 : 0);
+  return lines
+    .slice(first, first + CALLER_FRAMES)
     .map((line) => line.trim())
     .join(" > ");
 }
@@ -65,6 +94,24 @@ function emit(
       ? { kind, category, detail, stack: miniStack(), timestamp: Date.now() }
       : { kind, category, detail, stack: miniStack(), data, timestamp: Date.now() };
   hook?.(event);
+  for (const listener of listeners) listener(event);
+}
+
+function emitLog(
+  kind: LogEvent["kind"],
+  category: string,
+  detail: string,
+  data?: Record<string, unknown>,
+): void {
+  const event: LogEvent = {
+    kind,
+    category,
+    detail,
+    stack: miniStack(),
+    timestamp: Date.now(),
+    ...(data === undefined ? {} : { data }),
+  };
+  for (const listener of logListeners) listener(event);
 }
 
 /** This path works, but not the way it should. Fires once per category and detail. */
@@ -93,4 +140,37 @@ export function warnUnexpected(
 ): void {
   emit("unexpected", category, detail, data);
   console.error(`🔴 UNEXPECTED ${category}: ${detail}`, data ?? "");
+}
+
+/** A lifecycle or ops message, nothing is wrong. Always fires. */
+export function logInfo(category: string, detail: string, data?: Record<string, unknown>): void {
+  emitLog("info", category, detail, data);
+  // biome-ignore lint/suspicious/noConsole: the log sink itself
+  console.log(`ℹ INFO ${category}: ${detail}`, data ?? "");
+}
+
+/** Report a caught value. An Error keeps its name, message and stack in `data`. Always fires. */
+export function logError(category: string, err: unknown, detail?: string): void {
+  const data: Record<string, unknown> =
+    err instanceof Error
+      ? { name: err.name, message: err.message, stack: err.stack ?? "" }
+      : { err };
+  const text = detail ?? (err instanceof Error ? err.message : String(err));
+  emitLog("error", category, text, data);
+  console.error(`❌ ERROR ${category}: ${text}`, data);
+}
+
+export type TryCatchResult<T> = { ok: true; value: T } | { ok: false; error: unknown };
+
+/** Run `fn`, sync or async. A throw goes through `logError` and comes back as `{ ok: false }`. */
+export async function tryCatchWarn<T>(
+  category: string,
+  fn: () => T | Promise<T>,
+): Promise<TryCatchResult<T>> {
+  try {
+    return { ok: true, value: await fn() };
+  } catch (error) {
+    logError(category, error);
+    return { ok: false, error };
+  }
 }

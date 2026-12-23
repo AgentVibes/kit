@@ -1,6 +1,6 @@
 {
   "name": "@agentvibes/kit",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "House runtime primitives for MobX apps: Resource, Query, usePageStore, QueryView, runtime diagnostics, cn().",
   "license": "MIT",
   "type": "module",
@@ -60,6 +60,12 @@
     "ts-pattern": ">=5"
   },
   "peerDependenciesMeta": {
+    "mobx": {
+      "optional": true
+    },
+    "ts-pattern": {
+      "optional": true
+    },
     "clsx": {
       "optional": true
     },
